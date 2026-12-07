@@ -4,14 +4,15 @@ import cv2
 
 
 class Camera:
-    def __init__(self, index=0):
+    def __init__(self, index=0, *, backend=cv2.CAP_ANY):
         self.index = index
+        self.backend = backend
         self.cap = None
 
     def open(self):
         if self.cap is not None:
             raise RuntimeError("Camera already open")
-        cap = cv2.VideoCapture(self.index)
+        cap = cv2.VideoCapture(self.index, self.backend)
         if not cap.isOpened():
             cap.release()
             raise RuntimeError("Cannot open camera")

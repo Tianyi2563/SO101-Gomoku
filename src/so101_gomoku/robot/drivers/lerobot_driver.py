@@ -5,9 +5,11 @@ Connection is explicit and requires an existing calibrated SO101 configuration.
 """
 import math
 import time
+from threading import Lock
 
 
 class LeRobotDriver:
+    mode = 'hardware'
     def __init__(self, config, position_tolerance_deg, gripper_tolerance_percent, poll_s=0.02):
         if not config.use_degrees:
             raise ValueError("SO101 config must use degrees")
@@ -15,6 +17,7 @@ class LeRobotDriver:
             raise ValueError("Positive finite tolerances required")
         self.config, self.robot = config, None
         self.arm_tol, self.gripper_tol, self.poll_s = position_tolerance_deg, gripper_tolerance_percent, poll_s
+        self.control_lock = Lock()
 
     def connect(self):
         if self.robot is not None:
@@ -40,6 +43,25 @@ class LeRobotDriver:
         if self.robot is None:
             raise RuntimeError("Robot not connected")
         return {k.removesuffix('.pos'): float(v) for k, v in self.robot.get_observation().items() if k.endswith('.pos')}
+
+    def read_feedback(self):
+        """Host-completion timestamp; not a device-side sensor timestamp."""
+        from so101_gomoku.robot.execution.timed import JointFeedback
+        values=self.read_joints()
+        return JointFeedback({k:v for k,v in values.items() if k!='gripper'},
+                             time.monotonic(),values.get('gripper'),None)
+
+    def send_joint_targets(self, targets):
+        """Send once without waiting for motion completion; serial IO is synchronous."""
+        from so101_gomoku.robot.kinematics.ikpy_kinematics import SO101_JOINTS
+        if self.robot is None:raise RuntimeError('Robot not connected')
+        if set(targets)!=set(SO101_JOINTS) or any(not math.isfinite(v) for v in targets.values()):
+            raise ValueError('Exactly five finite SO101 arm targets required; no gripper here')
+        sent=self.robot.send_action({f'{k}.pos':v for k,v in targets.items()})
+        normalized={k:sent.get(f'{k}.pos',float('nan')) for k in targets}
+        if any(not math.isclose(normalized[k],v,abs_tol=1e-6) for k,v in targets.items()):
+            raise RuntimeError('Driver clipped streaming joint targets')
+        return normalized
 
     def command_gripper(self, percent):
         if self.robot is None:

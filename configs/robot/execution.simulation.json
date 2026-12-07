@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "profile_id": "SO101-SIMULATION-ONLY",
+  "mode": "simulation",
+  "calibration_id": "SIMULATED-CALIBRATION",
+  "joint_names": [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll"
+  ],
+  "limits_deg": [
+    [
+      -109.99987525598623,
+      109.99987525598623
+    ],
+    [
+      -100.00004285756798,
+      100.00004285756798
+    ],
+    [
+      -96.82986737710912,
+      96.82986737710912
+    ],
+    [
+      -94.99984017946129,
+      94.99984017946129
+    ],
+    [
+      -157.21102461697095,
+      162.78934171036462
+    ]
+  ],
+  "velocity_deg_s": [
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0
+  ],
+  "acceleration_deg_s2": [
+    30.0,
+    30.0,
+    30.0,
+    30.0,
+    30.0
+  ],
+  "period_s": 0.02,
+  "tracking_error_deg": 2.0,
+  "initial_tolerance_deg": 0.1,
+  "settle_tolerance_deg": 0.1,
+  "settle_samples": 3,
+  "feedback_timeout_s": 0.1,
+  "max_tick_lateness_s": 0.05,
+  "total_timeout_s": 30.0,
+  "settle_timeout_s": 2.0,
+  "gripper_timeout_s": 1.0,
+  "gripper_tolerance_percent": 2.0,
+  "open_percent": 90.0,
+  "close_percent": 5.0,
+  "hold_on_failure": true,
+  "hardware_parameters_verified": false,
+  "workspace_min_m": null,
+  "workspace_max_m": null
+}

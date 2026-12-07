@@ -1,4 +1,5 @@
 .venv/
+node_modules/
 .vscode/
 __pycache__/
 *.py[cod]
@@ -32,3 +33,11 @@ data/offline-tools-smoke.json
 data/board-reference/
 data/offline-tools/**/writer.lock
 data/offline-tools/**/replay-preview*.png
+
+data/diagnostics-smoke.json
+
+# JARVIS local state and calibration captures
+data/presets/
+data/calibration/
+data/jarvis_lab/
+data/motion_web/

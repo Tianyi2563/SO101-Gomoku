@@ -1,0 +1,12 @@
+{
+  "review_status": "same-family provisional",
+  "scope": "Focused verification of R1–R4 only; no source edits or device connections.",
+  "findings": [],
+  "verified_fixes": {
+    "R1": "Shared lock now covers initial feedback, planning and execution; busy regression confirms zero feedback reads.",
+    "R2": "Non-callable grasp sensors are rejected before arm or gripper commands.",
+    "R3": "Retimed segments preserve the configured period, remap source interpolation and check the retimed total budget.",
+    "R4": "Calibration spacing/intersection mismatches prevent PASS; spacing regression confirms matching PASS and mismatched FAILED."
+  },
+  "validation": {"targeted_tests_run":4,"passed":4,"failed":0}
+}

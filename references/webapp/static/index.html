@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 JARVIS · 双臂多模态棋类智能体</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div class="brand-text">
+        <h1>SO-101 <span>JARVIS</span></h1>
+        <p>双臂多模态棋类智能体</p>
+      </div>
+    </div>
+    <div class="top-status">
+      <span class="chip online"><i></i> 系统在线</span>
+      <span class="chip">帧率 <b id="fps">30</b></span>
+      <span class="chip">延迟 <b id="latency">42</b> ms</span>
+      <span class="chip">运行时长 <b id="uptime">00:00:00</b></span>
+      <span class="chip mock" id="mockChip">模拟</span>
+    </div>
+  </header>
+
+  <main>
+    <aside class="col left">
+      <section class="block">
+        <h2>运行模式</h2>
+        <button class="mode active" data-mode="ai_vs_ai">
+          <span class="ico">⚔</span>
+          <span><b>AI 自对弈</b><small>双机械臂自主对弈</small></span>
+        </button>
+        <button class="mode" data-mode="leader">
+          <span class="ico">🕹</span>
+          <span><b>主从遥操作</b><small>人类操控主臂落子</small></span>
+        </button>
+        <button class="mode" data-mode="gesture">
+          <span class="ico">✋</span>
+          <span><b>手势控制</b><small>视觉识别，无接触操作</small></span>
+        </button>
+      </section>
+
+      <section class="block">
+        <h2>实验控制</h2>
+        <button id="startBtn" class="primary">▶ 开始对局</button>
+        <div class="btn-row">
+          <button id="pauseBtn">Ⅱ 暂停</button>
+          <button id="resetBtn">↺ 重置</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>对局设置</h2>
+        <label>棋盘
+          <select id="boardSize">
+            <option value="3">3 × 3 · 井字棋</option>
+            <option value="15">15 × 15 · 五子棋</option>
+          </select>
+        </label>
+        <label>先手
+          <select id="firstPlayer">
+            <option value="ai">AI（X）</option>
+            <option value="human">人类（O）</option>
+          </select>
+        </label>
+        <label>每步限时
+          <select>
+            <option>30 秒 / 步</option>
+            <option>60 秒 / 步</option>
+            <option>不限时</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="block">
+        <h2>机械臂快捷控制</h2>
+        <div class="btn-row">
+          <button data-action="home">⌂ 归位</button>
+          <button data-action="wave">👋 挥手</button>
+        </div>
+        <div class="btn-row">
+          <button data-action="nod">↕ 点头</button>
+          <button data-action="gripper">✥ 夹爪</button>
+        </div>
+        <div class="btn-row">
+          <button data-action="forward">↑ 前进</button>
+          <button data-action="back">↓ 后退</button>
+        </div>
+      </section>
+
+      <section class="block safety">
+        <h2>安全</h2>
+        <button id="estop" class="estop">■ 紧急停止</button>
+        <label class="switch">
+          <span>模拟模式（不接硬件）</span>
+          <input type="checkbox" id="mockToggle" checked>
+        </label>
+        <p class="hint">真机模式必须由现场同学确认后再切换。</p>
+      </section>
+    </aside>
+
+    <section class="col center">
+      <div class="panel camera">
+        <div class="panel-head">
+          <h2>实时画面 · 双臂 SO-101</h2>
+          <div class="badges"><span>摄像头 01</span><span>1280×720</span><span>30 帧</span></div>
+        </div>
+        <div class="scene" id="scene">
+          <img id="cameraFeed" class="camera-feed" alt="live camera feed">
+          <svg class="arms" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="armg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#5b6b86"/><stop offset="1" stop-color="#20293a"/>
+              </linearGradient>
+              <linearGradient id="armo" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffb15c"/><stop offset="1" stop-color="#8a4a18"/>
+              </linearGradient>
+            </defs>
+            <g class="arm arm-left" transform="translate(150,470)">
+              <rect x="-55" y="-8" width="110" height="26" rx="8" fill="#131a27" stroke="#2a3852"/>
+              <path d="M0 0 L0 -95 L-62 -155 L-18 -220" fill="none" stroke="url(#armg)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="0" cy="0" r="12" fill="#0c1220" stroke="#3b4c69"/>
+              <circle cx="0" cy="-95" r="10" fill="#0c1220" stroke="#3b4c69"/>
+              <circle cx="-62" cy="-155" r="10" fill="#0c1220" stroke="#3b4c69"/>
+              <path d="M-18 -220 L-8 -246 M-18 -220 L-30 -244" stroke="url(#armo)" stroke-width="7" stroke-linecap="round"/>
+            </g>
+            <g class="arm arm-right" transform="translate(1050,470)">
+              <rect x="-55" y="-8" width="110" height="26" rx="8" fill="#131a27" stroke="#2a3852"/>
+              <path d="M0 0 L0 -95 L62 -155 L18 -220" fill="none" stroke="url(#armg)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="0" cy="0" r="12" fill="#0c1220" stroke="#3b4c69"/>
+              <circle cx="0" cy="-95" r="10" fill="#0c1220" stroke="#3b4c69"/>
+              <circle cx="62" cy="-155" r="10" fill="#0c1220" stroke="#3b4c69"/>
+              <path d="M18 -220 L8 -246 M18 -220 L30 -244" stroke="url(#armo)" stroke-width="7" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <div class="table-glow"></div>
+          <canvas id="board" width="720" height="720"></canvas>
+          <div class="scan"></div>
+          <div class="cam-tag">AI <b>X</b> vs 人类 <b>O</b> · <span id="turnLabel">轮到 AI</span></div>
+          <div class="cam-corner tl"></div><div class="cam-corner tr"></div>
+          <div class="cam-corner bl"></div><div class="cam-corner br"></div>
+          <div class="proto">SO-101 · 网页控制台</div>
+          <div class="cheat-overlay" id="cheatOverlay"></div>
+        </div>
+        <div class="under-camera">
+          <div class="subpanel hand">
+            <h3>手部追踪 <span id="gestureLabel">未检测到手</span></h3>
+            <canvas id="hand" width="260" height="130"></canvas>
+          </div>
+          <div class="subpanel voice">
+            <h3>语音交互 <span class="warm">● 聆听中</span></h3>
+            <div class="wave" id="wave"></div>
+            <div class="transcript" id="transcript">“开始一局人机对战”</div>
+            <div class="voice-controls">
+              <button id="micBtn">🎙 按住说话</button>
+              <input id="chatInput" placeholder="输入指令或彩蛋：最帅的是谁？">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel logpanel">
+        <div class="panel-head"><h2>执行日志</h2><span class="live">● 实时</span></div>
+        <div class="log" id="log"></div>
+      </div>
+    </section>
+
+    <aside class="col right">
+      <div class="panel">
+        <div class="panel-head"><h2>智能体决策</h2><span class="badge">GLM-4.6V</span></div>
+        <div class="pipeline" id="pipeline">
+          <div class="step" data-step="perception">感知<small>棋盘 · 手势</small></div>
+          <div class="step" data-step="decision">决策<small>Minimax</small></div>
+          <div class="step" data-step="action">执行<small>逆解 · 伺服</small></div>
+          <div class="step" data-step="verify">复核<small>重新观察</small></div>
+        </div>
+        <p class="reason" id="reason">等待指令。选择模式后点击“开始对局”。</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>棋局状态</h2><span id="gameMode">AI 自对弈</span></div>
+        <div class="mini-board" id="miniBoard"></div>
+        <div class="stat-row"><span>回合</span><b id="turnStat">X</b></div>
+        <div class="stat-row"><span>步数</span><b id="moveStat">0</b></div>
+        <div class="stat-row"><span>胜者</span><b id="winStat">—</b></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>机械臂状态</h2><span class="dot-ok">●</span></div>
+        <div class="arm-status" id="armStatus"></div>
+        <div class="stat-row"><span>末端</span><b id="tip">—</b></div>
+        <div class="stat-row"><span>夹爪</span><b id="grip">50%</b></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>最近动作</h2><span class="muted">最近 3 条</span></div>
+        <ul class="actions" id="actions"></ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>异常行为检测</h2><span class="muted">三次判定</span></div>
+        <div class="cheat-levels"><span data-level="1">1</span><span data-level="2">2</span><span data-level="3">3</span></div>
+        <p class="cheat-text" id="cheatText">未检测到异常。</p>
+        <button id="cheatBtn" class="ghost">模拟一次作弊</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>安全状态</h2><span class="dot-ok">●</span></div>
+        <ul class="checklist">
+          <li class="ok">工作区无障碍</li>
+          <li class="ok">运动在限位内</li>
+          <li class="ok">碰撞保护</li>
+          <li class="ok">急停已就绪</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="legend">
+      <span><i class="line"></i> 信息流</span>
+      <span><i class="line bi"></i> 交互 / 查询</span>
+      <span><i class="sw green"></i> 感知与反馈</span>
+      <span><i class="sw blue"></i> 核心智能体模块</span>
+    </div>
+    <div class="footer-actions">
+      <button id="demoBtn">▶ 备用演示视频</button>
+      <button id="recordBtn">● 录制模式</button>
+      <span class="keys"><kbd>空格</kbd> 暂停 · <kbd>Esc</kbd> 停止</span>
+    </div>
+  </footer>
+</div>
+
+<div class="modal" id="videoModal">
+  <div class="modal-box">
+    <button class="close" id="closeModal">×</button>
+    <video id="demoVideo" controls playsinline></video>
+    <p>把现场录像放到 <code>webapp/static/media/demo.mp4</code>。没有文件时，这里会显示占位提示。</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

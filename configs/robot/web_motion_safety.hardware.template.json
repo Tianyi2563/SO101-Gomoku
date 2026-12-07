@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "hardware_parameters_verified": false,
+  "workspace_min_mm": null,
+  "workspace_max_mm": null,
+  "link_radius_mm": null,
+  "forbidden_aabbs_mm": []
+}
