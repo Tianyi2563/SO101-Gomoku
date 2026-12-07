@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "profile_id": "FILL_ME_AFTER_MEASUREMENT",
+  "mode": "hardware",
+  "calibration_id": "FILL_ME",
+  "joint_names": [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll"
+  ],
+  "limits_deg": null,
+  "velocity_deg_s": null,
+  "acceleration_deg_s2": null,
+  "period_s": 0.02,
+  "tracking_error_deg": null,
+  "initial_tolerance_deg": null,
+  "settle_tolerance_deg": null,
+  "settle_samples": 3,
+  "feedback_timeout_s": 0.1,
+  "max_tick_lateness_s": 0.05,
+  "total_timeout_s": 30.0,
+  "settle_timeout_s": 2.0,
+  "gripper_timeout_s": 1.0,
+  "gripper_tolerance_percent": 2.0,
+  "open_percent": null,
+  "close_percent": null,
+  "hold_on_failure": true,
+  "hardware_parameters_verified": false,
+  "workspace_min_m": null,
+  "workspace_max_m": null
+}

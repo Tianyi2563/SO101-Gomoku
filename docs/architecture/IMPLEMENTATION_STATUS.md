@@ -20,7 +20,7 @@
 
 ## 验证证据
 
-最新累计76项离线测试通过。覆盖合成图、AI战术、SO101模型短路径、标定误差、日志损坏/落盘失败/截断、真实子进程退出后的任务对账。示例data/offline-tools/final-20261117中，重启前后机器人任务数均2，对账后棋局版本3；图像为合成示意。
+最新累计99项离线测试通过。覆盖合成图、AI战术、SO101模型短路径、标定误差、日志损坏/落盘失败/截断、真实子进程退出后的任务对账。示例data/offline-tools/final-20261117中，重启前后机器人任务数均2，对账后棋局版本3；图像为合成示意。
 
 完整测试不依赖连接硬件；测试通过不代表识别准确率、实际精度或抓取成功率达标。
 
@@ -33,3 +33,6 @@
 5. 完善碰撞/轨迹执行与JARVIS控制界面。
 
 使用方法见OFFLINE_TOOLS.md、INTERSECTION_VISION.md、AI_AND_TURNS.md和PROJECT_PROGRESS.md。
+
+## 定时执行与诊断更新（2026-11-17）
+新增TimedTrajectoryExecutor与TimedTaskExecutor，可选择接入连续轨迹反馈执行；忙锁保护覆盖规划，周期重采样、启动/跟踪/到位检查、抓取确认、取消/故障及报告均有实现。新增system_check和progress流程，分开软件检查与人工硬件证据；配置改变使旧进度待复核。本轮没有连接设备，真机profile尚未填写，碰撞/硬实时/实物取放仍未验收。详见TIMED_EXECUTION_AND_DIAGNOSTICS.md。

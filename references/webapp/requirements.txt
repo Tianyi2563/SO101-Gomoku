@@ -1,0 +1,9 @@
+# Core backend (already present in the bundled DSH Python runtime)
+numpy>=1.24
+Pillow>=10
+
+# Optional: real camera stream (otherwise a generated mock frame is used)
+# opencv-python>=4.8
+
+# Optional: real SO-101 hardware (otherwise the `so101` mock backend is used)
+# lerobot

@@ -22,8 +22,11 @@ class VisionConfig:
     black_delta: float = 30.
     white_delta: float = 25.
     min_circularity: float = .65
+    piece_shape: str = "round"
 
     def __post_init__(self):
+        if self.piece_shape not in ("round", "square"):
+            raise ValueError("Piece shape must be round or square")
         if type(self.intersections) is not int or self.intersections < 5:
             raise ValueError('Intersections must be >=5')
         if (type(self.spacing_px) is not int or self.spacing_px < 24
@@ -72,6 +75,13 @@ class IntersectionDetector:
         n = self.config.intersections-1
         target = [self.config.point(0, 0), self.config.point(0, n), self.config.point(n, n), self.config.point(n, 0)]
         self.homography = estimate_homography(corners, target)
+        self.corners = corners.astype(np.float32)
+        self.corner_templates = []
+        if self.config.piece_shape == "square":
+            gray = cv2.cvtColor(empty_image, cv2.COLOR_BGR2GRAY)
+            for x, y in np.rint(corners).astype(int):
+                if 11 <= x < w-11 and 11 <= y < h-11:
+                    self.corner_templates.append((x, y, gray[y-11:y+12, x-11:x+12]))
         self.reference = self._warp(empty_image)
         self.reference_lab = cv2.cvtColor(self.reference, cv2.COLOR_BGR2LAB).astype(float)
         self.reference_gray = cv2.cvtColor(self.reference, cv2.COLOR_BGR2GRAY).astype(float)
@@ -82,9 +92,49 @@ class IntersectionDetector:
         if not isinstance(image, np.ndarray) or image.dtype != np.uint8 or image.ndim != 3 or image.shape[2] != 3:
             raise ValueError('Expected uint8 BGR image')
 
-    def _warp(self, image):
+    def _warp(self, image, homography=None):
         size = self.config.image_size
-        return warp_planar(image, self.homography, (size, size))
+        return warp_planar(image, self.homography if homography is None else homography, (size, size))
+
+    def _align_corners(self, image):
+        if len(self.corner_templates) != 4:
+            return self.homography, not self.corner_templates and self.config.piece_shape != "square"
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        h, w = gray.shape
+        offsets = []
+        for x, y, template in self.corner_templates:
+            left, top = max(0, x-27), max(0, y-27)
+            search = gray[top:min(h, y+28), left:min(w, x+28)]
+            _, score, _, (dx, dy) = cv2.minMaxLoc(cv2.matchTemplate(search, template, cv2.TM_CCOEFF_NORMED))
+            if score < .65:
+                return self.homography, False
+            offsets.append((left+dx+11-x, top+dy+11-y))
+        corners = self.corners + np.asarray(offsets, dtype=np.float32)
+        if not cv2.isContourConvex(corners):
+            return self.homography, False
+        return self.homography @ cv2.getPerspectiveTransform(corners, self.corners), True
+
+    def _black_square_locations(self, gray, light_offset):
+        cfg = self.config
+        step = cfg.spacing_px
+        mask = ((gray < 100 + light_offset)
+                & (gray - self.reference_gray - light_offset < -cfg.black_delta)
+                & self.valid_pixels).astype(np.uint8)
+        width = max(3, round(.12 * step) | 1)
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((width, width), np.uint8))
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        locations = set()
+        for contour in contours:
+            (x, y), (w, h), _ = cv2.minAreaRect(contour)
+            if not (.38*step <= min(w, h) <= max(w, h) <= 1.12*step
+                    and min(w, h) >= .72*max(w, h)
+                    and cv2.contourArea(contour) >= .68*w*h):
+                continue
+            col, row = (round((v-cfg.margin_px)/step) for v in (x, y))
+            if 0 <= row < cfg.intersections and 0 <= col < cfg.intersections:
+                if np.linalg.norm(np.array([x, y])-cfg.point(row, col)) <= .32*step:
+                    locations.add((row, col))
+        return locations
 
     def detect(self, image, *, frame_id, captured_at, occlusion_mask=None):
         self._check_image(image)
@@ -93,16 +143,25 @@ class IntersectionDetector:
         if not frame_id or not np.isfinite(captured_at):
             raise ValueError('Frame id and finite capture timestamp required')
         cfg = self.config
-        rect = self._warp(image)
+        homography, alignment_ok = self._align_corners(image)
+        rect = self._warp(image, homography)
         lab = cv2.cvtColor(rect, cv2.COLOR_BGR2LAB).astype(float)
         gray = cv2.cvtColor(rect, cv2.COLOR_BGR2GRAY).astype(float)
         delta = np.linalg.norm(lab-self.reference_lab, axis=2)
+        square_mode = cfg.piece_shape == "square"
+        if square_mode:
+            light_offset = np.median((gray - self.reference_gray)[self.valid_pixels])
+            gray_delta = gray - self.reference_gray
+            black_squares = self._black_square_locations(gray, light_offset)
+            grid_band = cv2.dilate((self.reference_gray < 110).astype(np.uint8),
+                                   np.ones((5, 5), np.uint8)).astype(bool)
         changed = (delta > cfg.difference_threshold).astype(np.uint8)*255
         changed = cv2.morphologyEx(changed, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
         contours, _ = cv2.findContours(changed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        occluded = (~self.valid_pixels).astype(np.uint8)*255
+        valid_pixels = self._warp(np.full(image.shape[:2], 255, np.uint8), homography) > 254
+        occluded = (~valid_pixels).astype(np.uint8)*255
         circles = []
-        for contour in contours:
+        for contour in (() if square_mode else contours):
             area = cv2.contourArea(contour)
             if area < 6:
                 continue
@@ -122,7 +181,7 @@ class IntersectionDetector:
         if occlusion_mask is not None:
             if occlusion_mask.shape != image.shape[:2]:
                 raise ValueError('Occlusion mask must match original image shape')
-            occluded[self._warp((occlusion_mask > 0).astype(np.uint8)*255) > 0] = 255
+            occluded[self._warp((occlusion_mask > 0).astype(np.uint8)*255, homography) > 0] = 255
         cells, scores, reasons = [], [], []
         yy, xx = np.indices(gray.shape)
         overlay = rect.copy()
@@ -133,8 +192,39 @@ class IntersectionDetector:
                 roi = (xx-x)**2+(yy-y)**2 <= (cfg.spacing_px*.45)**2
                 candidates = [circle for circle in circles if circle[:2] == (r, c)]
                 cell, confidence, reason = Cell.UNKNOWN, 0., 'ambiguous_change'
-                if np.any(occluded[roi]):
+                if not alignment_ok:
+                    reason = 'board_alignment_uncertain'
+                elif np.any(occluded[roi]):
                     reason = 'occlusion_or_invalid_view'
+                elif square_mode:
+                    half = round(.22 * cfg.spacing_px)
+                    patch = np.s_[y-half:y+half+1, x-half:x+half+1]
+                    current, reference = gray[patch], self.reference_gray[patch]
+                    grid_pixels = reference < 110
+                    board_surface = ~grid_band[patch]
+                    surrounding = (((np.abs(xx-x) <= .49 * cfg.spacing_px)
+                                    & (np.abs(yy-y) <= .49 * cfg.spacing_px))
+                                   & ((np.abs(xx-x) > .39 * cfg.spacing_px)
+                                      | (np.abs(yy-y) > .39 * cfg.spacing_px)))
+                    outer_lines = surrounding & (self.reference_gray < 100)
+                    background = surrounding & self.valid_pixels & (self.reference_gray >= 115)
+                    local_offset = (np.median(gray_delta[background])
+                                    if np.any(background) else light_offset)
+                    difference = current - reference - local_offset
+                    # Require the exposed grid around a candidate; broad occlusions erase it.
+                    grid_visible = (np.any(outer_lines)
+                                    and np.mean(gray[outer_lines] < 115 + local_offset) >= .3)
+                    if (r, c) in black_squares:
+                        cell, confidence, reason = Cell.BLACK, .96, "dark_square_piece"
+                    elif (grid_visible and np.mean(grid_pixels) >= .06
+                          and np.mean(current < 110 + light_offset) < .045
+                          and np.median(current) >= 120 + min(light_offset, 0)):
+                        cell, confidence, reason = Cell.WHITE, .96, "light_square_covers_grid"
+                    elif (grid_visible and np.any(grid_pixels)
+                          and np.mean(current[grid_pixels] < 115 + local_offset) >= .5
+                          and np.any(board_surface)
+                          and np.mean(np.abs(difference[board_surface]) > cfg.difference_threshold) < .18):
+                        cell, confidence, reason = Cell.EMPTY, .96, "matches_empty_reference"
                 elif len(candidates) == 1:
                     _, _, cx, cy, radius, circularity = candidates[0]
                     disk = (xx-cx)**2+(yy-cy)**2 <= (radius*.65)**2
